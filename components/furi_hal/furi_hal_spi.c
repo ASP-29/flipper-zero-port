@@ -102,7 +102,11 @@ FuriHalSpiBusHandle furi_hal_spi_bus_handle_nfc = {
     .device = NULL,
     .initialized = false,
     .frequency_hz = 4 * 1000 * 1000,
-    .mode = 1,
+#if defined(BOARD_NFC_USE_PN532_SPI) && BOARD_NFC_USE_PN532_SPI
+    .mode = 0, /* PN532 SPI mode 0 */
+#else
+    .mode = 1, /* ST25R3916 SPI mode 1 */
+#endif
 };
 #endif
 

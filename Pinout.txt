@@ -1,0 +1,47 @@
+
+# ============================================================
+# DIY ESP32-S3 N16R8
+# 16 MB Flash + 8 MB Octal PSRAM
+# OLED SH1106 128x64
+# ============================================================
+
+# SPI2: CC1101 + NRF24L01 (shared bus)
+SPI_SCK=14
+SPI_MOSI=13
+SPI_MISO=12
+
+# I2C0: OLED SH1106 + PN532
+I2C_SDA=18
+I2C_SCL=17
+
+# External GPIO UART
+EXT_RX=40
+EXT_TX=39
+
+# MicroSD: dedicated SPI3 bus
+SD_CS=5
+SD_SPI_SCK=15
+SD_SPI_MOSI=16
+SD_SPI_MISO=7
+
+# CC1101
+CC1101_CS=10
+CC1101_GDO0=11
+CC1101_GDO2=9
+
+# NRF24L01
+NRF24_CS=46
+NRF24_CE=3
+
+
+# Infrared
+IR_TX=41
+IR_RX=42
+
+# Buttons: active LOW
+BTN_UP=38
+BTN_DOWN=6
+BTN_LEFT=45
+BTN_RIGHT=0
+BTN_OK=47
+BTN_BACK=48

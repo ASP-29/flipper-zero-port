@@ -1,0 +1,20 @@
+# Name,   Type, SubType,   Offset,    Size,      Flags
+# ---------------------------------------------------------------------------
+# Triple-OTA + SPIFFS, flash 16 MB.
+#   ota_0   = boot manager (firmware utama)  1.75 MB
+#   ota_1   = slot 1                         4 MB
+#   ota_2   = slot 2                         4 MB
+#   otadata = penanda slot yang diboot (esp_ota_set_boot_partition)
+#   spiffs  = penyimpanan file 6 MB
+# nvs tetap di 0x9000/0x6000 (nama firmware per slot disimpan di NVS).
+# App harus rata 64 KB.
+# ---------------------------------------------------------------------------
+nvs,        data, nvs,       0x9000,    0x6000,
+phy_init,   data, phy,       0xf000,    0x1000,
+ota_0,      app,  ota_0,     0x10000,   0x1C0000,
+ota_1,      app,  ota_1,     0x1D0000,  0x400000,
+ota_2,      app,  ota_2,     0x5D0000,  0x400000,
+otadata,    data, ota,       0x9D0000,  0x2000,
+coredump,   data, coredump,  0x9D2000,  0x20000,
+u2fkeys,    data, nvs,       0x9F2000,  0x4000,
+spiffs,     data, spiffs,    0xA00000,  0x600000,

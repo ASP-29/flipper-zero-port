@@ -90,9 +90,8 @@ FuriHalSpiBusHandle furi_hal_spi_bus_handle_nrf24 = {
 };
 
 #ifdef BOARD_PIN_NFC_CS
-/* ST25R3916 NFC front-end, CS-muxed onto the same shared SPI bus.
- * SPI mode 1 (CPOL=0, CPHA=1), 4 MHz -- the chip's documented maximum is
- * higher, but the shared bus with the LCD/SD/nRF24 keeps this conservative. */
+/* NFC front-end (PN532 on DIY, ST25R3916 on supported boards), sharing SPI2.
+ * PN532 uses mode 0; ST25R3916 retains mode 1. */
 FuriHalSpiBusHandle furi_hal_spi_bus_handle_nfc = {
     .bus = &furi_hal_spi_bus_subghz,
     .miso = &gpio_ext_pa6,

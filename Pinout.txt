@@ -33,6 +33,9 @@ CC1101_GDO2=9
 NRF24_CS=46
 NRF24_CE=3
 
+# PN532 NFC (SPI2 shared with CC1101 + NRF24)
+PN532_CS=8
+
 
 # Infrared
 IR_TX=41

@@ -1,6 +1,6 @@
 /**
  * @file furi_hal_nfc.c
- * @brief NFC HAL implementation for ESP32 with PN532 (SPI).
+ * @brief NFC HAL implementation for ESP32 with PN532 (I2C).
  *
  * Implements the full furi_hal_nfc API on top of the PN532 NFC controller.
  * The PN532 is a command/response device while the Flipper NFC stack expects
@@ -25,22 +25,20 @@
 #if BOARD_HAS_NFC && !(defined(BOARD_NFC_USE_ST25R3916) && BOARD_NFC_USE_ST25R3916)
 
 #include <driver/gpio.h>
-#include <furi_hal_spi.h>
+#include <driver/i2c.h>
 #include <esp_timer.h>
 #include <string.h>
 
 /* ──────────────────────────── PN532 Protocol Constants ──────────────────── */
 
-#define PN532_SPI_WRITE         0x01
-#define PN532_SPI_STATUS        0x02
-#define PN532_SPI_READ          0x03
+#define PN532_I2C_ADDR          0x24
 
 #define PN532_PREAMBLE          0x00
 #define PN532_STARTCODE1        0x00
 #define PN532_STARTCODE2        0xFF
 #define PN532_HOSTTOPN532       0xD4
 #define PN532_PN532TOHOST       0xD5
-#define PN532_ACK_LENGTH        6
+#define PN532_ACK_LENGTH        7
 
 /* PN532 Commands */
 #define PN532_CMD_GETFIRMWAREVERSION    0x02
@@ -188,104 +186,93 @@ static void block_tx_timer_cb(void* arg) {
     }
 }
 
-/* ──────────────────────────── PN532 SPI Low-Level ───────────────────────── */
+/* ──────────────────────────── PN532 I2C Low-Level ───────────────────────── */
 
-#define PN532_SPI_MAX_FRAME 264U
+static esp_err_t pn532_i2c_init(void) {
+    /* I2C bus may already be initialized by furi_hal_power (shared QWIIC/NFC pins).
+     * Try to install; if already running, just reuse it. */
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = BOARD_PIN_NFC_SDA,
+        .scl_io_num = BOARD_PIN_NFC_SCL,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = 100000,
+    };
 
-static esp_err_t pn532_spi_init(void) {
-    furi_hal_spi_bus_handle_init(&furi_hal_spi_bus_handle_nfc);
-    if(!furi_hal_spi_bus_handle_nfc.initialized) {
-        FURI_LOG_E(TAG, "PN532 SPI device initialization failed");
-        return ESP_FAIL;
+    esp_err_t err = i2c_driver_install(BOARD_NFC_I2C_PORT, conf.mode, 0, 0, 0);
+    if(err == ESP_OK) {
+        /* Fresh install — configure pins */
+        i2c_param_config(BOARD_NFC_I2C_PORT, &conf);
+    } else {
+        /* Already installed (by power or touch) — reuse as-is */
+        FURI_LOG_I(TAG, "I2C bus %d already initialized, reusing", BOARD_NFC_I2C_PORT);
+        err = ESP_OK;
     }
-    return ESP_OK;
+    return err;
 }
 
-/* PN532 SPI status register: bit0=1 means data is ready for the host. */
+/** Wait for PN532 ready: IRQ pin LOW or I2C RDY byte polling */
 static bool pn532_wait_ready(uint32_t timeout_ms) {
-    const uint32_t start = furi_get_tick();
+#ifdef BOARD_PIN_NFC_IRQ
+    uint32_t start = furi_get_tick();
     while((furi_get_tick() - start) < timeout_ms) {
-        const uint8_t tx[2] = {PN532_SPI_STATUS, 0x00};
-        uint8_t rx[2] = {0};
-        if(furi_hal_spi_bus_trx(
-               &furi_hal_spi_bus_handle_nfc, tx, rx, sizeof(tx), 100) &&
-           (rx[1] & 0x01)) {
-            return true;
-        }
+        if(gpio_get_level(BOARD_PIN_NFC_IRQ) == 0) return true;
         furi_delay_ms(2);
     }
     return false;
-}
-
-/* Read data register. The first RX byte corresponds to the SPI opcode phase. */
-static bool pn532_spi_read(uint8_t* data, size_t len) {
-    if(!data || len == 0 || len > PN532_SPI_MAX_FRAME) return false;
-
-    uint8_t tx[PN532_SPI_MAX_FRAME + 1];
-    uint8_t rx[PN532_SPI_MAX_FRAME + 1];
-    tx[0] = PN532_SPI_READ;
-    memset(&tx[1], 0xFF, len);
-    memset(rx, 0, len + 1);
-
-    if(!furi_hal_spi_bus_trx(
-           &furi_hal_spi_bus_handle_nfc, tx, rx, len + 1, 500)) {
-        return false;
+#else
+    uint8_t status;
+    uint32_t start = furi_get_tick();
+    while((furi_get_tick() - start) < timeout_ms) {
+        esp_err_t err = i2c_master_read_from_device(
+            BOARD_NFC_I2C_PORT, PN532_I2C_ADDR, &status, 1, pdMS_TO_TICKS(10));
+        if(err == ESP_OK && (status & 0x01)) return true;
+        furi_delay_ms(5);
     }
-    memcpy(data, &rx[1], len);
-    return true;
+    return false;
+#endif
 }
 
-/* Read and validate a normal PN532 response:
- * 00 00 FF LEN LCS D5 response-code payload... DCS 00
+/** Read a PN532 I2C response frame.
+ *
+ * PN532 I2C delivers the complete response in a single read transaction,
+ * prepended with a RDY byte. We read enough bytes to capture the full frame.
+ * Frame: [RDY(1)] [00 00 FF] [LEN] [LCS] [TFI] [CMD] [payload...] [DCS] [00]
  */
-static FuriHalNfcError pn532_read_response(
-    uint8_t* response,
-    size_t* response_len,
-    size_t max_len,
-    uint8_t expected_response_code) {
+static FuriHalNfcError pn532_read_response(uint8_t* response, size_t* response_len, size_t max_len) {
+    /* Read enough for: RDY(1) + preamble(3) + LEN(1) + LCS(1) + data(max_len) + DCS(1) + postamble(1) */
+    size_t read_len = max_len + 8;
+    if(read_len > 255) read_len = 255;
 
-    uint8_t frame[PN532_SPI_MAX_FRAME];
-    if(!pn532_spi_read(frame, sizeof(frame))) {
-        return FuriHalNfcErrorCommunication;
-    }
+    uint8_t rx_buf[read_len];
+    esp_err_t err = i2c_master_read_from_device(
+        BOARD_NFC_I2C_PORT, PN532_I2C_ADDR, rx_buf, read_len, pdMS_TO_TICKS(200));
+    if(err != ESP_OK) return FuriHalNfcErrorCommunication;
 
-    if(frame[0] != 0x00 || frame[1] != 0x00 || frame[2] != 0xFF) {
+    /* Validate: [RDY=0x01] [00] [00] [FF] [LEN] [LCS] [TFI=0xD5] ... */
+    if(rx_buf[0] != 0x01) return FuriHalNfcErrorCommunication;
+    if(rx_buf[1] != 0x00 || rx_buf[2] != 0x00 || rx_buf[3] != 0xFF)
         return FuriHalNfcErrorDataFormat;
-    }
 
-    const uint8_t data_len = frame[3];
-    if(data_len < 2 || (size_t)data_len + 7U > sizeof(frame)) {
-        return FuriHalNfcErrorDataFormat;
-    }
-    if((uint8_t)(frame[3] + frame[4]) != 0) {
-        return FuriHalNfcErrorDataFormat;
-    }
-    if(frame[5] != PN532_PN532TOHOST || frame[6] != expected_response_code) {
-        return FuriHalNfcErrorDataFormat;
-    }
+    uint8_t data_len = rx_buf[4];
+    if(data_len < 2) return FuriHalNfcErrorDataFormat;
+    if(rx_buf[6] != PN532_PN532TOHOST) return FuriHalNfcErrorDataFormat;
 
-    uint8_t checksum = 0;
-    for(size_t i = 5; i < (size_t)5 + data_len; i++) {
-        checksum = (uint8_t)(checksum + frame[i]);
-    }
-    if((uint8_t)(checksum + frame[5 + data_len]) != 0 ||
-       frame[6 + data_len] != 0x00) {
-        return FuriHalNfcErrorDataFormat;
-    }
-
-    const size_t payload_len = data_len - 2U;
+    /* Payload = everything after TFI and command code */
+    size_t payload_len = data_len - 2;
     if(response && response_len) {
-        if(payload_len > max_len || payload_len > *response_len) {
-            return FuriHalNfcErrorBufferOverflow;
-        }
-        if(payload_len) memcpy(response, &frame[7], payload_len);
+        if(payload_len > *response_len) return FuriHalNfcErrorBufferOverflow;
+        memcpy(response, &rx_buf[8], payload_len);
         *response_len = payload_len;
     }
     return FuriHalNfcErrorNone;
 }
 
-/* Send command, receive ACK and response. The shared SPI2 bus is reserved
- * across the complete exchange so CC1101/NRF24 cannot interleave a command. */
+/**
+ * Send a PN532 command and receive the response.
+ * Handles: I2C write → wait ACK → read ACK → wait response → read response.
+ */
 static FuriHalNfcError pn532_send_command(
     const uint8_t* cmd,
     size_t cmd_len,
@@ -293,73 +280,65 @@ static FuriHalNfcError pn532_send_command(
     size_t* response_len,
     uint32_t timeout_ms) {
 
-    if(!cmd || cmd_len == 0 || cmd_len > 254U) {
-        return FuriHalNfcErrorDataFormat;
-    }
-    if(pn532_spi_init() != ESP_OK) {
-        return FuriHalNfcErrorCommunication;
-    }
-
-    uint8_t frame[PN532_SPI_MAX_FRAME];
-    uint8_t tx[PN532_SPI_MAX_FRAME + 1];
-    const uint8_t data_len = (uint8_t)(cmd_len + 1U);
-    size_t frame_len = 0;
-
-    frame[frame_len++] = PN532_PREAMBLE;
-    frame[frame_len++] = PN532_STARTCODE1;
-    frame[frame_len++] = PN532_STARTCODE2;
-    frame[frame_len++] = data_len;
-    frame[frame_len++] = (uint8_t)(0U - data_len);
-    frame[frame_len++] = PN532_HOSTTOPN532;
+    /* Build I2C frame: [SFI=0x00] [00 00 FF] [LEN] [LCS] [TFI=0xD4] [cmd...] [DCS] [00] */
+    uint8_t frame[cmd_len + 9];
+    size_t idx = 0;
+    frame[idx++] = 0x00; /* I2C SFI byte */
+    frame[idx++] = PN532_PREAMBLE;
+    frame[idx++] = PN532_STARTCODE1;
+    frame[idx++] = PN532_STARTCODE2;
+    uint8_t data_len = cmd_len + 1;
+    frame[idx++] = data_len;
+    frame[idx++] = (~data_len) + 1;
+    frame[idx++] = PN532_HOSTTOPN532;
 
     uint8_t checksum = PN532_HOSTTOPN532;
     for(size_t i = 0; i < cmd_len; i++) {
-        frame[frame_len++] = cmd[i];
-        checksum = (uint8_t)(checksum + cmd[i]);
+        frame[idx++] = cmd[i];
+        checksum += cmd[i];
     }
-    frame[frame_len++] = (uint8_t)(0U - checksum);
-    frame[frame_len++] = 0x00;
+    frame[idx++] = (~checksum) + 1;
+    frame[idx++] = 0x00;
 
-    tx[0] = PN532_SPI_WRITE;
-    memcpy(&tx[1], frame, frame_len);
+    /* Reset I2C FIFOs */
+    i2c_reset_tx_fifo(BOARD_NFC_I2C_PORT);
+    i2c_reset_rx_fifo(BOARD_NFC_I2C_PORT);
 
-    furi_hal_spi_acquire(&furi_hal_spi_bus_handle_nfc);
-    FuriHalNfcError result = FuriHalNfcErrorCommunication;
-
-    if(!furi_hal_spi_bus_trx(
-           &furi_hal_spi_bus_handle_nfc, tx, NULL, frame_len + 1U, 1000)) {
-        FURI_LOG_E(TAG, "SPI write failed (cmd=0x%02X len=%u)",
-            cmd[0], (unsigned)cmd_len);
-        goto cleanup;
+    esp_err_t err = i2c_master_write_to_device(
+        BOARD_NFC_I2C_PORT, PN532_I2C_ADDR, frame, idx, pdMS_TO_TICKS(1000));
+    if(err != ESP_OK) {
+        /* DEBUG: log which PN532 command failed (cmd[0] = opcode, e.g.
+         * 0x8C TgInitAsTarget, 0x86 TgGetData, 0x4A InListPassiveTarget) so
+         * we can tell the poller→listener transition apart from a real bus
+         * lockup. */
+        FURI_LOG_E(TAG, "I2C write failed: %s (cmd=0x%02X len=%u)",
+            esp_err_to_name(err), cmd_len ? cmd[0] : 0xFF, (unsigned)cmd_len);
+        return FuriHalNfcErrorCommunication;
     }
 
-    /* ACK is 00 00 FF 00 FF 00; SPI has no I2C RDY prefix. */
+    /* Phase 1: Wait for and read ACK frame */
     if(!pn532_wait_ready(timeout_ms)) {
-        result = FuriHalNfcErrorCommunicationTimeout;
-        goto cleanup;
+        return FuriHalNfcErrorCommunicationTimeout;
     }
 
-    uint8_t ack[PN532_ACK_LENGTH];
-    if(!pn532_spi_read(ack, sizeof(ack))) goto cleanup;
-    if(ack[0] != 0x00 || ack[1] != 0x00 || ack[2] != 0xFF ||
-       ack[3] != 0x00 || ack[4] != 0xFF || ack[5] != 0x00) {
-        FURI_LOG_E(TAG, "Bad SPI ACK: %02X %02X %02X %02X %02X %02X",
-            ack[0], ack[1], ack[2], ack[3], ack[4], ack[5]);
-        goto cleanup;
+    uint8_t ack_buf[PN532_ACK_LENGTH];
+    err = i2c_master_read_from_device(
+        BOARD_NFC_I2C_PORT, PN532_I2C_ADDR, ack_buf, sizeof(ack_buf), pdMS_TO_TICKS(200));
+    if(err != ESP_OK) return FuriHalNfcErrorCommunication;
+
+    /* Verify ACK: [RDY=0x01] [00 00 FF 00 FF 00] */
+    if(ack_buf[0] != 0x01 || ack_buf[3] != 0xFF || ack_buf[4] != 0x00 || ack_buf[5] != 0xFF) {
+        FURI_LOG_E(TAG, "Bad ACK: %02X %02X %02X %02X %02X %02X %02X",
+            ack_buf[0], ack_buf[1], ack_buf[2], ack_buf[3], ack_buf[4], ack_buf[5], ack_buf[6]);
+        return FuriHalNfcErrorCommunication;
     }
 
+    /* Phase 2: Wait for and read response */
     if(!pn532_wait_ready(timeout_ms)) {
-        result = FuriHalNfcErrorCommunicationTimeout;
-        goto cleanup;
+        return FuriHalNfcErrorCommunicationTimeout;
     }
 
-    result = pn532_read_response(
-        response, response_len, response_len ? *response_len : 0U,
-        (uint8_t)(cmd[0] + 1U));
-
-cleanup:
-    furi_hal_spi_release(&furi_hal_spi_bus_handle_nfc);
-    return result;
+    return pn532_read_response(response, response_len, response_len ? *response_len : 0);
 }
 
 /** Convert PN532 InCommunicateThru/InDataExchange status byte to HAL error */
@@ -377,7 +356,7 @@ static FuriHalNfcError pn532_status_to_error(uint8_t status) {
 /* ──────────────────────────── HAL Public API ─────────────────────────────── */
 
 FuriHalNfcError furi_hal_nfc_init(void) {
-    FURI_LOG_I(TAG, "Initializing NFC HAL (PN532 SPI2, CS=%u)", (unsigned)BOARD_PIN_NFC_CS);
+    FURI_LOG_I(TAG, "Initializing NFC HAL (PN532 I2C)");
 
     nfc_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     nfc_event_flags = furi_event_flag_alloc();
@@ -408,10 +387,10 @@ FuriHalNfcError furi_hal_nfc_init(void) {
     gpio_set_level(BOARD_PIN_NFC_RST, 1);
 #endif
 
-    /* Initialize PN532 on the shared CC1101/NRF24 SPI2 bus. */
-    esp_err_t err = pn532_spi_init();
+    /* Init I2C (bus likely already initialized by furi_hal_power) */
+    esp_err_t err = pn532_i2c_init();
     if(err != ESP_OK) {
-        FURI_LOG_E(TAG, "SPI init failed: %s", esp_err_to_name(err));
+        FURI_LOG_E(TAG, "I2C init failed: %s", esp_err_to_name(err));
         return FuriHalNfcErrorCommunication;
     }
 

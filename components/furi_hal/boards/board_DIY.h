@@ -94,9 +94,10 @@
 #define BOARD_TOUCH_I2C_TIMEOUT 0
 #define BOARD_HAS_TOUCH 0
 
-/* PN532: SPI2 shared with CC1101 + NRF24; status polling, no IRQ/RST */
-#define BOARD_NFC_USE_PN532_SPI 1
-#define BOARD_PIN_NFC_CS 8
+/* PN532: I2C0 shared with SH1106 OLED (address 0x24 vs 0x3C) */
+#define BOARD_PIN_NFC_SDA 18
+#define BOARD_PIN_NFC_SCL 17
+#define BOARD_NFC_I2C_PORT I2C_NUM_0
 
 /* Infrared */
 #define BOARD_PIN_IR_TX 41

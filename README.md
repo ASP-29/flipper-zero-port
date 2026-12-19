@@ -1,92 +1,92 @@
 # ZeroX32 Modular — Flipper Zero ESP32 Port
 
-Firmware port Flipper Zero untuk perangkat **ZeroX32 Modular** berbasis ESP32-S3. Dokumentasi ini berfokus pada konfigurasi hardware, komponen, dan pemetaan pin ZeroX32 Modular.
+A Flipper Zero firmware port for the **ZeroX32 Modular**, based on the ESP32-S3. This documentation focuses on the ZeroX32 Modular hardware configuration, components, and GPIO pin mapping.
 
-## Spesifikasi utama
+## Main specifications
 
-| Bagian | Komponen / konfigurasi |
+| Section | Component / configuration |
 |---|---|
 | MCU | ESP32-S3-WROOM-1 N16R8 |
 | Flash | 16 MB |
 | PSRAM | 8 MB Octal PSRAM |
-| Display | OLED SH1106, 128×64, I²C |
-| Sub-GHz | Modul CC1101, SPI |
-| NFC | Modul PN532, I²C |
-| Penyimpanan | Slot microSD, SPI khusus |
-| Infrared | Jalur IR TX dan IR RX |
-| Input | 6 tombol tactile: Up, Down, Left, Right, OK, Back |
-| Ekspansi | Header UART eksternal |
-| NRF24 | Opsional; tidak terpasang pada konfigurasi perangkat saat ini |
+| Display | SH1106 OLED, 128×64, I²C |
+| Sub-GHz | CC1101 module, SPI |
+| NFC | PN532 module, I²C |
+| Storage | microSD slot, dedicated SPI |
+| Infrared | Dedicated IR TX and IR RX lines |
+| Input | 6 tactile buttons: Up, Down, Left, Right, OK, Back |
+| Expansion | External UART header |
+| NRF24 | Optional; not installed in the current device configuration |
 
-## Komponen hardware
+## Hardware components
 
-Komponen/modul yang digunakan atau didukung oleh profil ZeroX32 Modular:
+Components and modules used or supported by the ZeroX32 Modular board profile:
 
-1. **ESP32-S3-WROOM-1 N16R8** — pengendali utama, dengan flash 16 MB dan PSRAM 8 MB.
-2. **OLED SH1106 128×64** — antarmuka tampilan melalui I²C0.
-3. **CC1101** — transceiver Sub-GHz melalui SPI2, dengan dua jalur kontrol GDO.
-4. **PN532** — pembaca/penulis NFC melalui I²C0. PN532 berbagi jalur SDA/SCL dengan OLED, tetapi memakai alamat I²C berbeda.
-5. **Slot microSD** — penyimpanan file aplikasi dan data melalui SPI3 khusus.
-6. **Rangkaian Infrared TX/RX** — jalur GPIO terpisah untuk pemancar dan penerima IR.
-7. **Enam tombol tactile** — input navigasi aktif LOW dengan pull-up.
-8. **Header UART eksternal** — RX/TX untuk perangkat tambahan.
-9. **NRF24L01 (opsional)** — profil menyediakan jalur CS dan CE serta berbagi bus SPI2. Modul ini tidak diperlukan untuk fungsi CC1101 maupun PN532.
+1. **ESP32-S3-WROOM-1 N16R8** — main controller with 16 MB flash and 8 MB PSRAM.
+2. **SH1106 128×64 OLED** — display interface connected through I²C0.
+3. **CC1101** — Sub-GHz transceiver connected through SPI2, with two GDO control lines.
+4. **PN532** — NFC reader/writer connected through I²C0. It shares the SDA/SCL bus with the OLED but uses a different I²C address.
+5. **microSD slot** — application and data storage using a dedicated SPI3 bus.
+6. **Infrared TX/RX circuitry** — separate GPIO lines for the IR transmitter and receiver.
+7. **Six tactile buttons** — active-LOW navigation inputs with pull-ups.
+8. **External UART header** — RX/TX interface for additional devices.
+9. **NRF24L01 (optional)** — the board profile provides separate CS and CE lines and shares SPI2. This module is not required for CC1101 or PN532 operation.
 
-> Daftar ini menjelaskan komponen/modul pada profil firmware. Skema rangkaian power supply, nilai resistor, regulator, rangkaian driver IR, dan detail layout PCB tidak didefinisikan oleh file konfigurasi firmware sehingga tidak diasumsikan di sini.
+> This list describes the components/modules represented by the firmware board profile. The power-supply schematic, resistor values, regulator details, IR driver circuit, and PCB layout are not defined by the firmware configuration files and are therefore not assumed here.
 
-## Mapping pinout ZeroX32 Modular
+## ZeroX32 Modular pinout
 
-### Bus SPI2 — CC1101 dan NRF24 opsional
+### SPI2 bus — CC1101 and optional NRF24
 
-| Sinyal | GPIO | Koneksi |
+| Signal | GPIO | Connection |
 |---|---:|---|
-| SCK | 14 | CC1101, NRF24 opsional |
-| MOSI | 13 | CC1101, NRF24 opsional |
-| MISO | 12 | CC1101, NRF24 opsional |
-| CC1101 CS | 10 | Chip Select CC1101 |
-| CC1101 GDO0 | 11 | Data/interrupt CC1101 |
-| CC1101 GDO2 | 9 | Data/interrupt CC1101 |
-| NRF24 CS | 46 | Chip Select NRF24 opsional |
-| NRF24 CE | 3 | Chip Enable NRF24 opsional |
+| SCK | 14 | CC1101, optional NRF24 |
+| MOSI | 13 | CC1101, optional NRF24 |
+| MISO | 12 | CC1101, optional NRF24 |
+| CC1101 CS | 10 | CC1101 chip select |
+| CC1101 GDO0 | 11 | CC1101 data/interrupt |
+| CC1101 GDO2 | 9 | CC1101 data/interrupt |
+| NRF24 CS | 46 | Optional NRF24 chip select |
+| NRF24 CE | 3 | Optional NRF24 chip enable |
 
-CC1101 dan NRF24 menggunakan jalur clock/data yang sama, tetapi masing-masing memiliki jalur CS sendiri. Pastikan hanya perangkat yang sedang diakses yang mengaktifkan CS.
+CC1101 and NRF24 share the SPI clock and data lines, but each device has its own CS line. Only the device currently being accessed should have its CS line asserted.
 
-### Bus I²C0 — OLED dan PN532
+### I²C0 bus — OLED and PN532
 
-| Sinyal | GPIO | Koneksi |
+| Signal | GPIO | Connection |
 |---|---:|---|
-| SDA | 18 | SH1106 dan PN532 |
-| SCL | 17 | SH1106 dan PN532 |
-| Alamat SH1106 | 0x3C | Display |
-| Alamat PN532 | 0x24 | NFC, alamat 7-bit |
+| SDA | 18 | SH1106 and PN532 |
+| SCL | 17 | SH1106 and PN532 |
+| SH1106 address | 0x3C | Display |
+| PN532 address | 0x24 | NFC, 7-bit address |
 
-**PN532 menggunakan I²C, bukan SPI.** Hubungkan SDA PN532 ke GPIO18 dan SCL PN532 ke GPIO17. Jalur ini sama dengan OLED SH1106. Karena alamat perangkat berbeda, keduanya dapat berbagi satu bus I²C.
+**The PN532 uses I²C, not SPI.** Connect PN532 SDA to GPIO18 and SCL to GPIO17. These lines are shared with the SH1106 OLED. Both devices can use the same I²C bus because they have different addresses.
 
-Atur selector/interface switch pada modul PN532 ke posisi **I²C**. Jangan menghubungkan CS/SSEL PN532 ke GPIO8 untuk konfigurasi ini. Profil ini menggunakan polling status I²C; pin IRQ dan RST PN532 tidak ditetapkan pada mapping ZeroX32 ini.
+Set the PN532 module's interface selector/switch to **I²C**. Do not connect the PN532 CS/SSEL pin to GPIO8 in this configuration. The ZeroX32 profile uses I²C status polling; PN532 IRQ and RST pins are not assigned in this pin map.
 
-### Bus SPI3 — microSD khusus
+### SPI3 bus — dedicated microSD
 
-| Sinyal | GPIO |
+| Signal | GPIO |
 |---|---:|
 | CS | 5 |
 | SCK | 15 |
 | MOSI | 16 |
 | MISO | 7 |
 
-microSD memakai bus SPI terpisah dari CC1101. Jangan menukar pin SPI3 dengan jalur SPI2.
+The microSD card uses a separate SPI bus from the CC1101. Do not interchange SPI3 pins with the SPI2 bus.
 
 ### Infrared
 
-| Fungsi | GPIO |
+| Function | GPIO |
 |---|---:|
 | IR TX | 41 |
 | IR RX | 42 |
 
-### Tombol navigasi
+### Navigation buttons
 
-Semua tombol menggunakan logika **aktif LOW** (tombol menghubungkan GPIO ke GND saat ditekan).
+All buttons use **active-LOW** logic (the GPIO is connected to GND when the button is pressed).
 
-| Tombol | GPIO |
+| Button | GPIO |
 |---|---:|
 | Up | 38 |
 | Down | 6 |
@@ -95,61 +95,61 @@ Semua tombol menggunakan logika **aktif LOW** (tombol menghubungkan GPIO ke GND 
 | OK | 47 |
 | Back | 48 |
 
-### UART eksternal
+### External UART
 
-| Fungsi | GPIO |
+| Function | GPIO |
 |---|---:|
-| RX ESP32 | 40 |
-| TX ESP32 | 39 |
+| ESP32 RX | 40 |
+| ESP32 TX | 39 |
 
-Perhatikan arah koneksi UART: RX perangkat dihubungkan ke TX lawan, dan TX perangkat ke RX lawan. Gunakan level logika 3,3 V.
+Observe UART signal direction: the device RX connects to the other device's TX, and TX connects to RX. Use 3.3 V logic levels.
 
-## Konfigurasi firmware
+## Firmware configuration
 
-File **Pinout.txt** adalah sumber utama mapping GPIO. File **components/furi_hal/boards/board_DIY.h** merupakan hasil generate dan tidak boleh diedit sebagai sumber konfigurasi utama.
+**Pinout.txt** is the source of truth for GPIO assignments. **components/furi_hal/boards/board_DIY.h** is a generated file and should not be edited directly as the primary configuration source.
 
-Jalankan generator board:
+Run the board header generator:
 
 ```bash
 python tools/gen_diy_board.py
 ```
 
-Konfigurasi ZeroX32 mengaktifkan:
-- SH1106 melalui I²C0.
-- PN532 melalui I²C0 bersama SH1106.
-- CC1101 melalui SPI2.
-- microSD melalui SPI3.
+The ZeroX32 profile enables:
+- SH1106 display over I²C0.
+- PN532 over I²C0, sharing the bus with the SH1106.
+- CC1101 over SPI2.
+- microSD over SPI3.
 - Infrared TX/RX.
-- Enam tombol navigasi.
+- Six navigation buttons.
 
-NRF24 tetap opsional. Jika modul NRF24 tidak dipasang, fungsi NRF24 tidak perlu digunakan dan pin CS/CE-nya tidak perlu dihubungkan ke modul lain.
+NRF24 support remains optional. If the NRF24 module is not installed, its functions do not need to be used and its CS/CE pins should remain unconnected.
 
 ## Build
 
-Persyaratan toolchain:
+Requirements:
 - ESP-IDF **v5.4.1**.
 - Python 3.
-- ESP-IDF environment sudah diaktifkan.
+- An activated ESP-IDF environment.
 
-Build firmware ZeroX32:
+Build the ZeroX32 firmware:
 
 ```bash
 ./build_diy.sh
 ```
 
-Pada Windows, jalankan perintah dari terminal PowerShell yang sudah mengaktifkan environment ESP-IDF sesuai instalasi lokal.
+On Windows, run the command from a PowerShell terminal with the ESP-IDF environment activated for your local installation.
 
-## Pemeriksaan awal hardware
+## Hardware bring-up checklist
 
-1. Pastikan selector PN532 berada pada mode **I²C**.
-2. Pastikan SDA/SCL OLED dan PN532 terhubung ke GPIO18/GPIO17.
-3. Pastikan modul PN532 mendapat catu daya dan GND bersama ESP32.
-4. Pastikan CC1101 menggunakan SPI2: SCK14, MOSI13, MISO12, CS10.
-5. Pastikan microSD menggunakan SPI3: SCK15, MOSI16, MISO7, CS5.
-6. Periksa kembali tombol aktif LOW dan jalur IR TX/RX.
+1. Set the PN532 interface selector to **I²C**.
+2. Connect the OLED and PN532 SDA/SCL lines to GPIO18/GPIO17.
+3. Ensure the PN532 has a suitable power supply and shares ground with the ESP32.
+4. Verify the CC1101 SPI2 connections: SCK14, MOSI13, MISO12, CS10.
+5. Verify the microSD SPI3 connections: SCK15, MOSI16, MISO7, CS5.
+6. Check the active-LOW button wiring and the IR TX/RX lines.
 
-Jika log menampilkan **PN532 not found**, periksa mode interface modul, sambungan SDA/SCL, catu daya, ground, dan alamat I²C. Keberhasilan inisialisasi I²C saja belum membuktikan bahwa PN532 merespons perintah firmware.
+If the log reports **PN532 not found**, check the module interface mode, SDA/SCL wiring, power supply, common ground, and I²C address. Successful I²C bus initialization alone does not prove that the PN532 is responding to firmware commands.
 
-## Referensi implementasi
+## Implementation reference
 
-Backend PN532 menggunakan implementasi I²C dari [repo asli Sor3nt](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port), dengan pemetaan pin ZeroX32 Modular pada **Pinout.txt**. Penyesuaian board ini menggunakan bus I²C yang sama untuk OLED SH1106 dan PN532.
+The PN532 backend uses the I²C implementation from the [original Sor3nt repository](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port), with the ZeroX32 Modular GPIO mapping defined in **Pinout.txt**. The board configuration uses the same I²C bus for the SH1106 OLED and PN532.

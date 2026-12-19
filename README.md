@@ -158,7 +158,7 @@ This project builds on the work of the open-source Flipper Zero and ESP32 commun
 - **[Sor3nt](https://github.com/Sor3nt)** — creator and maintainer of the [Flipper Zero ESP32 Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port), which is the upstream foundation for this project.
 - **Upstream Flipper Zero ESP32 Port contributors** — including **Filip1x3, lifegame1lu111, Ahmadkorhani, RuxaXa, RMNO21, trollmaster419, rawnullbyte**, and everyone else who has contributed code, fixes, testing, documentation, and feedback. See the [upstream contributors graph](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/graphs/contributors) and [release notes](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases) for the broader attribution history.
 - **[Espressif](https://github.com/espressif)** — for ESP-IDF and the ESP32 development ecosystem.
-- **[ASP-29 Tech](https://github.com/ASP-29)** — ZeroX32 Modular board adaptation, GPIO mapping, PN532 I²C integration, and project-specific maintenance in this repository.
+- **And me, of course haha** — ZeroX32 Modular board adaptation, GPIO mapping, PN532 I²C integration, and project-specific maintenance.
 
 We also acknowledge all upstream developers, library authors, testers, and community members whose work is included in or has helped improve this project. Their contributions remain subject to their respective original licenses and copyright notices.
 

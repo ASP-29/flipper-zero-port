@@ -1,6 +1,6 @@
 # ZeroX32 Modular — Flipper Zero ESP32 Port
 
-Firmware port Flipper Zero untuk perangkat **ZeroX32 Modular** berbasis ESP32-S3. Dokumentasi ini khusus untuk konfigurasi hardware ZeroX32 Modular; T-Embed dan board lain bukan target panduan ini.
+Firmware port Flipper Zero untuk perangkat **ZeroX32 Modular** berbasis ESP32-S3. Dokumentasi ini berfokus pada konfigurasi hardware, komponen, dan pemetaan pin ZeroX32 Modular.
 
 ## Spesifikasi utama
 

@@ -15,7 +15,7 @@ REQUIRED = [
     "EXT_RX", "EXT_TX",
     "SD_CS", "SD_SPI_SCK", "SD_SPI_MOSI", "SD_SPI_MISO",
     "CC1101_CS", "CC1101_GDO0", "CC1101_GDO2",
-    "NRF24_CS", "NRF24_CE", "PN532_CS",
+    "NRF24_CS", "NRF24_CE",
     "IR_TX", "IR_RX",
     "BTN_UP", "BTN_DOWN", "BTN_LEFT",
     "BTN_RIGHT", "BTN_OK", "BTN_BACK",
@@ -85,7 +85,7 @@ check_unique([
     "SD_SPI_SCK", "SD_SPI_MOSI", "SD_SPI_MISO",
     "I2C_SDA", "I2C_SCL", "EXT_RX", "EXT_TX", "SD_CS",
     "CC1101_CS", "CC1101_GDO0", "CC1101_GDO2",
-    "NRF24_CS", "NRF24_CE", "PN532_CS", "IR_TX", "IR_RX",
+    "NRF24_CS", "NRF24_CE", "IR_TX", "IR_RX",
     "BTN_UP", "BTN_DOWN", "BTN_LEFT", "BTN_RIGHT", "BTN_OK", "BTN_BACK",
 ])
 
@@ -191,9 +191,10 @@ header = f'''/* AUTO-GENERATED from Pinout.txt. DO NOT EDIT. */
 #define BOARD_TOUCH_I2C_TIMEOUT 0
 #define BOARD_HAS_TOUCH 0
 
-/* PN532: SPI2 shared with CC1101 + NRF24; status polling, no IRQ/RST */
-#define BOARD_NFC_USE_PN532_SPI 1
-#define BOARD_PIN_NFC_CS {gpio("PN532_CS")}
+/* PN532: I2C0 shared with SH1106 OLED (address 0x24 vs 0x3C) */
+#define BOARD_PIN_NFC_SDA {gpio("I2C_SDA")}
+#define BOARD_PIN_NFC_SCL {gpio("I2C_SCL")}
+#define BOARD_NFC_I2C_PORT I2C_NUM_0
 
 /* Infrared */
 #define BOARD_PIN_IR_TX {gpio("IR_TX")}

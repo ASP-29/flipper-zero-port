@@ -150,6 +150,20 @@ On Windows, run the command from a PowerShell terminal with the ESP-IDF environm
 
 If the log reports **PN532 not found**, check the module interface mode, SDA/SCL wiring, power supply, common ground, and I²C address. Successful I²C bus initialization alone does not prove that the PN532 is responding to firmware commands.
 
+## Credits and acknowledgements
+
+This project builds on the work of the open-source Flipper Zero and ESP32 communities. We gratefully acknowledge the following projects and contributors:
+
+- **[Flipper Devices](https://github.com/flipperdevices/flipperzero-firmware)** — the original Flipper Zero firmware, Furi architecture, applications, and foundational code.
+- **[Sor3nt](https://github.com/Sor3nt)** — creator and maintainer of the [Flipper Zero ESP32 Port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port), which is the upstream foundation for this project.
+- **Upstream Flipper Zero ESP32 Port contributors** — including **Filip1x3, lifegame1lu111, Ahmadkorhani, RuxaXa, RMNO21, trollmaster419, rawnullbyte**, and everyone else who has contributed code, fixes, testing, documentation, and feedback. See the [upstream contributors graph](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/graphs/contributors) and [release notes](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases) for the broader attribution history.
+- **[Espressif](https://github.com/espressif)** — for ESP-IDF and the ESP32 development ecosystem.
+- **[ASP-29 Tech](https://github.com/ASP-29)** — ZeroX32 Modular board adaptation, GPIO mapping, PN532 I²C integration, and project-specific maintenance in this repository.
+
+We also acknowledge all upstream developers, library authors, testers, and community members whose work is included in or has helped improve this project. Their contributions remain subject to their respective original licenses and copyright notices.
+
+If you believe an attribution is missing or needs correction, please open an issue or pull request so it can be updated.
+
 ## Implementation reference
 
 The PN532 backend uses the I²C implementation from the [original Sor3nt repository](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port), with the ZeroX32 Modular GPIO mapping defined in **Pinout.txt**. The board configuration uses the same I²C bus for the SH1106 OLED and PN532.

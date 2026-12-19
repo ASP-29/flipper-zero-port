@@ -25,7 +25,7 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 | **Paradoxt** | ESP32-S3 N16R8 (Xtensa LX7) | ST7789 320×170 | 6 buttons (4-way D-pad + OK + Back) | CC1101 + NRF24 | PN532 (I2C) | RMT TX + RX | SPI |
 | **Waveshare ESP32-C6-LCD-1.9** | ESP32-C6 (RISC-V) | ST7789V2 320×172 | CST816S touch | — | — | — | SPI |
 | **Waveshare ESP32-C6-LCD-1.47** ⚠️ | ESP32-C6 (RISC-V) | JD9853 320×172 | AXS5106L touch | — | — | — | SPI |
-| **DIY ESP32-S3 (N16R8)** | ESP32-S3 (Xtensa LX7) | ST7789 320×172 | 6× Tactile buttons | CC1101 (+ NRF24) | PN532 (I2C) | TX + RX | SPI |
+| **DIY ESP32-S3 (N16R8) / ZeroX32 Modular** | ESP32-S3 (16 MB Flash / 8 MB PSRAM) | SH1106 128×64 (I²C) | 6× Tactile buttons | CC1101 (SPI2) + optional NRF24 | PN532 (SPI2 shared with CC1101) | TX + RX | microSD (dedicated SPI3) |
 | **Fatal Core / FATALCORE BTW** ([hardware](https://github.com/Teapot174/fatalcore)) | ESP32-S3 (Xtensa LX7, 16 MB flash / 8 MB PSRAM) | ST7789 320×172 | 6× Tactile buttons (4-way D-pad + OK + Back/Power) | CC1101 (shared SPI) + nRF24 | ST25R3916 (SPI) | TX + RX | SPI (shared, hardened) |
 | **ThorChimera** | ESP32-S3 (Xtensa LX7) | ST7789 320×170 | Rotary encoder + button | CC1101 + NRF24 | PN532 (I2C) | RMT TX + RX | SPI |
 | **ThorMini** | ESP32-S3 (Xtensa LX7) | SSD1306 / SH1106 OLED (I²C) | 6× buttons | CC1101 + NRF24 | PN532 (I2C) | TX + RX | SPI |
@@ -38,6 +38,47 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 > ⚠️ **Waveshare ESP32-C6-LCD-1.47 — supported but barely usable.** The board builds, boots and the UI/touch work, but the ESP32-C6 has only **512 KB SRAM and no PSRAM**. RAM-heavy apps are effectively non-functional. In particular **WiFi**: a normal AP scan works, but **monitor mode / handshake capture fails** — by the time the app's buffers are allocated the WiFi driver can no longer allocate its DMA buffers (`esf_buf_setup_static: alloc eb fail` → `ESP_ERR_NO_MEM`), so no frames are received. Treat this board as usable only for lightweight apps until the WiFi app's memory footprint is reduced (it was designed for the PSRAM-equipped T-Embed).
 
 > 🔧 **DIY board** — edit `Pinout.txt` in the repository root to match your wiring, then build with `./build_diy.sh`. `board_DIY.h` is generated from it automatically and the pins are validated at configure time.
+
+### ZeroX32 Modular (DIY ESP32-S3) hardware configuration
+
+The DIY board profile in this repository targets the **ZeroX32 Modular ESP32-S3 N16R8** build. It uses an SH1106 128×64 OLED on I²C0. The PN532 is configured for **SPI mode**, not I²C: it shares the SPI2 bus with the CC1101 and uses its own chip-select line. The microSD card uses a separate SPI host/bus.
+
+| Function | ESP32-S3 GPIO | Notes |
+|---|---:|---|
+| Shared SPI2 SCK | GPIO14 | CC1101 + PN532 + optional NRF24 |
+| Shared SPI2 MOSI | GPIO13 | CC1101 + PN532 + optional NRF24 |
+| Shared SPI2 MISO | GPIO12 | CC1101 + PN532 + optional NRF24 |
+| CC1101 CS | GPIO10 | Independent chip select |
+| CC1101 GDO0 | GPIO11 | |
+| CC1101 GDO2 | GPIO9 | |
+| PN532 CS / SSEL | GPIO8 | PN532 SPI; no PN532 I²C SDA/SCL in this profile |
+| OLED I²C0 SDA | GPIO18 | SH1106, address 0x3C |
+| OLED I²C0 SCL | GPIO17 | SH1106 |
+| microSD CS | GPIO5 | Dedicated SPI3 bus |
+| microSD SCK | GPIO15 | Dedicated SPI3 bus |
+| microSD MOSI | GPIO16 | Dedicated SPI3 bus |
+| microSD MISO | GPIO7 | Dedicated SPI3 bus |
+| IR TX / RX | GPIO41 / GPIO42 | |
+| Buttons Up / Down | GPIO38 / GPIO6 | Active-low, pull-up |
+| Buttons Left / Right | GPIO45 / GPIO0 | Active-low, pull-up |
+| Buttons OK / Back | GPIO47 / GPIO48 | Active-low, pull-up |
+| External UART RX / TX | GPIO40 / GPIO39 | |
+
+**Shared SPI behavior**
+- CC1101 and PN532 have separate CS lines and share SCK/MOSI/MISO. The firmware uses separate SPI device handles on the shared bus.
+- The PN532 handle is configured for SPI mode 0. Its command transport performs the PN532 SPI `STATUS`, `WRITE`, and `READ` operations and checks the ACK / response frames.
+- The NRF24 footprint/configuration is optional. The board profile contains its pin definitions, but the NRF24 module is not required for CC1101 or PN532 operation.
+- Do not connect PN532 SDA/SCL to the OLED I²C bus when using this DIY profile. Connect the PN532 module's **SCK, MOSI, MISO, and SS/SSEL** to the shared SPI signals and GPIO8 CS. Set the PN532 module's physical interface selector to **SPI**.
+
+`Pinout.txt` is the source of truth for these assignments. Edit that file rather than `components/furi_hal/boards/board_DIY.h`; the latter is generated automatically by `tools/gen_diy_board.py` during CMake configuration. Keep GPIO assignments unique and observe the generator's reserved/strapping-pin checks. Build the profile with:
+
+```bash
+./build_diy.sh
+```
+
+On Windows, use the ESP-IDF PowerShell environment and run the repository's DIY build script from that activated shell. The board generator runs as part of configuration, so a fresh build/configure regenerates `board_DIY.h` from the current `Pinout.txt`.
+
+> **NFC troubleshooting:** if boot logs report `PN532 not found`, first verify the module is physically switched to SPI, CS is connected to GPIO8, and SCK/MOSI/MISO match GPIO14/GPIO13/GPIO12. A successful SPI bus initialization only confirms that ESP-IDF initialized the host; it does not prove that the PN532 answered the firmware-version command.
 
 ![img](pic2.jpg)
 
@@ -149,7 +190,7 @@ RMT-based TX + RX.
 
 ### 🪪 NFC
 
-#### NFC *(PN532 over I2C)*
+#### NFC *(PN532; transport depends on board)*
 - Read, save, emulate, write NFC cards/tags
 - Manual card generation (custom UID/ATQA/SAK)
 - Mifare Classic dictionary attack (system + user dictionaries)
@@ -353,7 +394,7 @@ This port preserves the original Flipper Zero architecture as closely as possibl
 
 - **Furi OS** runs on FreeRTOS with the same thread/mutex/event/record API
 - **Services** (GUI, Input, Storage, Loader, Desktop, BT) use the same message-queue and record-system patterns
-- **HAL** maps STM32 peripherals to ESP-IDF drivers (SPI → `esp_lcd`, I2C → CST816S/PN532, RMT → IR, Bluedroid → BLE, TinyUSB → USB-HID)
+- **HAL** maps STM32 peripherals to ESP-IDF drivers (SPI → ESP-IDF SPI master, I2C → display / board peripherals / PN532 where used, PN532 SPI on ZeroX32 DIY, RMT → IR, Bluedroid → BLE, TinyUSB → USB-HID)
 - **Display** renders the original 128×64 mono framebuffer, then 2× upscales to RGB565 for the color LCD
 - **Applications** compile with minimal changes (`#include` path adjustments, no-op stubs for missing hardware like 1-Wire)
 - **`malloc` is redefined to `calloc`** — STM32 heap starts zeroed, ESP32 does not

@@ -118,6 +118,23 @@ static DialogMessageButton unleashed_info_screen3(DialogsApp* dialogs, DialogMes
     return result;
 }
 
+static DialogMessageButton zerox32_credit_screen(DialogsApp* dialogs, DialogMessage* message) {
+    DialogMessageButton result;
+
+    const char* screen_header = "ZeroX32 Modular";
+
+    const char* screen_text = "Hardware port & integration\n"
+                              "by ASP-29";
+
+    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
+    dialog_message_set_text(message, screen_text, 0, 13, AlignLeft, AlignTop);
+    result = dialog_message_show(dialogs, message);
+    dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
+    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
+
+    return result;
+}
+
 static DialogMessageButton hw_version_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
     FuriString* buffer;
@@ -193,6 +210,7 @@ const AboutDialogScreen about_screens[] = {
     unleashed_info_screen,
     unleashed_info_screen2,
     unleashed_info_screen3,
+    zerox32_credit_screen,
     product_screen,
     compliance_screen,
     address_screen,

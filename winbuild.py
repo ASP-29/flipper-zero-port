@@ -61,7 +61,7 @@ BOARDS = {
 REPO_ROOT = Path(__file__).resolve().parent
 
 
-def _board_cmake_args(flipper_board: str, build_dir: str, defaults_file: str | None = None) -> str:
+def _board_cmake_args(flipper_board: str, build_dir: str, defaults_file=None) -> str:
     # Each board keeps its own sdkconfig inside its build dir. A shared root
     # sdkconfig would carry one board's choices (e.g. dual-core on T-Embed /
     # paradoxt) into another board's build.

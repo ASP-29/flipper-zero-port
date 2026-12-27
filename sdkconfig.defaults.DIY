@@ -1,7 +1,5 @@
-# Target-specific overrides for ESP32-S3 boards (e.g. LilyGo T-Embed CC1101)
-# These are merged ON TOP OF sdkconfig.defaults when building with:
-#   idf.py -B build_s3 set-target esp32s3
-#   idf.py -B build_s3 -DFLIPPER_BOARD=lilygo_t_embed_cc1101 build
+# Target-specific overrides for the custom ESP32-S3 N8R2 DIY board.
+# Merged on top of sdkconfig.defaults when building FLIPPER_BOARD=DIY.
 
 # DIY target: ESP32-S3 N8R2 (8 MB Quad-SPI flash + 2 MB Quad-SPI PSRAM)
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
@@ -51,9 +49,9 @@ CONFIG_SPIRAM_SPEED_80M=y
 # Allow malloc to fall back to PSRAM when internal RAM is exhausted
 CONFIG_SPIRAM_USE_MALLOC=y
 # Allocations <= 1024 bytes stay in internal RAM (DMA, TCB, stack); larger ones
-# fall to PSRAM. Lowered from 4096: Sub-GHz alloc'd ~25KB of small (<4096B) chunks
-# into internal RAM, dropping it to ~1.5KB free and starving the BLE controller's
-# TX buffers. With 1024 those chunks go to the abundant (5MB) PSRAM instead.
+# fall to PSRAM. Lowered from 4096: Sub-GHz allocates many small chunks; keeping
+# the threshold at 1024 protects internal RAM for the BLE controller's TX buffers.
+# The N8R2 has 2 MB PSRAM, so large allocations must still be monitored at runtime.
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
 # Reserve 64KB internal RAM for DMA/stacks/TCBs
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=65536

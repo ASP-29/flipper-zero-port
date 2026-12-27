@@ -18,6 +18,8 @@ declare -A TARGETS=(
     ["waveshare_c6_1.9"]="esp32c6"
     ["waveshare_c6_1.47"]="esp32c6"
     ["t_embed"]="esp32s3"
+    ["DIY"]="esp32s3"
+    ["DIY_N8R2"]="esp32s3"
     ["fatalcore"]="esp32s3"
     ["paradoxt"]="esp32s3"
 )
@@ -27,6 +29,8 @@ declare -A NAMES=(
     ["waveshare_c6_1.9"]="waveshare_c6_1.9"
     ["waveshare_c6_1.47"]="waveshare_c6_1.47"
     ["t_embed"]="lilygo_t_embed_cc1101"
+    ["DIY"]="DIY"
+    ["DIY_N8R2"]="DIY"
     ["fatalcore"]="fatalcore"
     ["paradoxt"]="paradoxt"
 )
@@ -36,6 +40,8 @@ declare -A DIRS=(
     ["waveshare_c6_1.9"]="build_waveshare_c6"
     ["waveshare_c6_1.47"]="build_waveshare_c6_1.47"
     ["t_embed"]="build_t_embed"
+    ["DIY"]="build_diy"
+    ["DIY_N8R2"]="build_diy_n8r2"
     ["fatalcore"]="build_fatalcore"
     ["paradoxt"]="build_paradoxt"
 )
@@ -43,7 +49,7 @@ declare -A DIRS=(
 usage() {
     cat <<EOF
 Usage: $(basename "$0") --board <name> [options]
-Boards: esp32s3, waveshare_c6, waveshare_c6_1.9, waveshare_c6_1.47, t_embed, fatalcore, paradoxt
+Boards: esp32s3, waveshare_c6, waveshare_c6_1.9, waveshare_c6_1.47, t_embed, DIY, DIY_N8R2, fatalcore, paradoxt
 Options: -p|--port, -m|--monitor, --build-only
 EOF
 }
@@ -92,6 +98,8 @@ fi
 
 BOARD="${NAMES[$SELECTED_BOARD]}"
 BUILD_DIR="${DIRS[$SELECTED_BOARD]}"
+BOARD_DEFAULTS_FILE="sdkconfig.defaults.${BOARD}"
+[[ "${SELECTED_BOARD}" == "DIY_N8R2" ]] && BOARD_DEFAULTS_FILE="sdkconfig.defaults.DIY_N8R2"
 TARGET="${TARGETS[$SELECTED_BOARD]}"
 
 # Force environment to match board target
@@ -130,8 +138,8 @@ fi
 
 # Check for board-specific sdkconfig defaults
 BOARD_DEFAULTS_OPTS=()
-if [[ -f "sdkconfig.defaults.${BOARD}" ]]; then
-    BOARD_DEFAULTS_OPTS=("-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.${BOARD}")
+if [[ -f "${BOARD_DEFAULTS_FILE}" ]]; then
+    BOARD_DEFAULTS_OPTS=("-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;${BOARD_DEFAULTS_FILE}")
 fi
 
 # Each board keeps its own sdkconfig inside its build dir, so one board's

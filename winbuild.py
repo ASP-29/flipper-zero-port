@@ -41,8 +41,9 @@ DEFAULT_DURATION = 8.0
 
 # Mirrors build.sh board mapping.
 BOARDS = {
-    # Custom ESP32-S3 N16R8 + SH1106 + CC1101 + NRF24
+    # Custom ESP32-S3 variants share the DIY hardware definition but use separate configs/build dirs.
     "DIY":               ("DIY",                   "esp32s3", "build_diy"),
+    "DIY_N8R2":           ("DIY",                   "esp32s3", "build_diy_n8r2"),
     "t_embed":           ("lilygo_t_embed_cc1101", "esp32s3", "build_t_embed"),
     "esp32s3":           ("esp32s3_generic",       "esp32s3", "build_s3"),
     "waveshare_c6":      ("waveshare_c6_1.9",      "esp32c6", "build_waveshare_c6"),
@@ -60,14 +61,15 @@ BOARDS = {
 REPO_ROOT = Path(__file__).resolve().parent
 
 
-def _board_cmake_args(flipper_board: str, build_dir: str) -> str:
+def _board_cmake_args(flipper_board: str, build_dir: str, defaults_file: str | None = None) -> str:
     # Each board keeps its own sdkconfig inside its build dir. A shared root
     # sdkconfig would carry one board's choices (e.g. dual-core on T-Embed /
     # paradoxt) into another board's build.
     args = f"-B {build_dir} -DFLIPPER_BOARD={flipper_board} -DSDKCONFIG={build_dir}/sdkconfig"
-    board_defaults = REPO_ROOT / f"sdkconfig.defaults.{flipper_board}"
+    defaults_name = defaults_file or f"sdkconfig.defaults.{flipper_board}"
+    board_defaults = REPO_ROOT / defaults_name
     if board_defaults.exists():
-        args += f' -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.defaults.{flipper_board}"'
+        args += f' -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;{defaults_name}"'
     return args
 
 
@@ -120,7 +122,8 @@ def cmd_check(args):
 def cmd_build(args):
     flipper_board, target, build_dir = BOARDS[args.board]
     _purge_stale_sdkconfig(target, build_dir)
-    common = _board_cmake_args(flipper_board, build_dir)
+    defaults_file = "sdkconfig.defaults.DIY_N8R2" if args.board == "DIY_N8R2" else None
+    common = _board_cmake_args(flipper_board, build_dir, defaults_file)
     esp_idf_dir = get_esp_idf_dir()
     # FLIPPER_BOARD must also be in the env: fam_config.py reads it via
     # os.environ to filter board-incompatible apps (e.g. NFC/IR on Waveshare C6).
@@ -134,7 +137,8 @@ def cmd_build(args):
 def cmd_flash(args):
     flipper_board, _, build_dir = BOARDS[args.board]
     port = get_port(args.port)
-    common = _board_cmake_args(flipper_board, build_dir)
+    defaults_file = "sdkconfig.defaults.DIY_N8R2" if args.board == "DIY_N8R2" else None
+    common = _board_cmake_args(flipper_board, build_dir, defaults_file)
     return run_with_idf_env(
         get_esp_idf_dir(),
         f"{common} -p {port} flash",
@@ -251,11 +255,12 @@ def cmd_cross_build(args):
             continue
 
         flipper_board, target, build_dir = BOARDS[board]
+        defaults_file = "sdkconfig.defaults.DIY_N8R2" if board == "DIY_N8R2" else None
         print(f"\n=== {board} ({target}, FLIPPER_BOARD={flipper_board}) ===")
 
         _purge_stale_sdkconfig(target, build_dir)
 
-        common = _board_cmake_args(flipper_board, build_dir)
+        common = _board_cmake_args(flipper_board, build_dir, defaults_file)
         extra = {"FLIPPER_BOARD": flipper_board}
 
         rc = run_with_idf_env(esp_idf_dir, f"{common} set-target {target}", extra)

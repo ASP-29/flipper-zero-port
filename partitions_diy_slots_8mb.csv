@@ -1,0 +1,13 @@
+# Name,      Type, SubType, Offset,    Size,      Flags
+# ESP32-S3 N8R2: 8 MB flash.
+# External boot manager layout; this is NOT selected by the normal DIY build.
+# slot_1: 1 MiB (ota_0), slot_2: 3.5 MiB (ota_1).
+# Remaining flash is SPIFFS. Boot manager must select/install the target app.
+nvs,         data, nvs,       0x9000,    0x6000,
+phy_init,    data, phy,       0xf000,    0x1000,
+slot_1,      app,  ota_0,      0x10000,   0x100000,
+slot_2,      app,  ota_1,      0x110000,  0x380000,
+otadata,     data, ota,       0x490000,  0x2000,
+coredump,    data, coredump,  0x492000,  0x20000,
+u2fkeys,     data, nvs,       0x4B2000,  0x4000,
+spiffs,      data, spiffs,    0x4B6000,  0x34A000,

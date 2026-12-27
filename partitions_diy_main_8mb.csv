@@ -1,0 +1,10 @@
+# Name,      Type, SubType, Offset,    Size,      Flags
+# ESP32-S3 N8R2: 8 MB flash.
+# Main Flipper Zero firmware: one 3.5 MiB factory app.
+# Remaining flash is SPIFFS, preserving the existing filesystem mechanism.
+nvs,         data, nvs,       0x9000,    0x6000,
+phy_init,    data, phy,       0xf000,    0x1000,
+factory,     app,  factory,   0x10000,   0x380000,
+coredump,    data, coredump,  0x390000,  0x20000,
+u2fkeys,     data, nvs,       0x3B0000,  0x4000,
+spiffs,      data, spiffs,    0x3B4000,  0x44C000,

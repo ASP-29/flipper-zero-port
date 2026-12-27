@@ -21,13 +21,12 @@ REQUIRED = [
     "BTN_RIGHT", "BTN_OK", "BTN_BACK",
 ]
 
-# GPIO35 is allowed only for the tested BTN_DOWN assignment on this PCB.
-# PSRAM must remain disabled in sdkconfig.defaults.DIY.
+# N8R2 uses Quad-SPI PSRAM, so GPIO33-37 are available as normal GPIOs.
+# GPIO26-32 remain reserved for flash; GPIO19/20 for native USB; GPIO43/44 for UART0.
 RESERVED = {
-    19, 20, 26, 27, 28, 29, 30, 31, 32,
-    33, 34, 35, 36, 37, 43, 44,
+    19, 20, 26, 27, 28, 29, 30, 31, 32, 43, 44,
 }
-RESERVED_ALLOWED = {35: "BTN_DOWN"}
+RESERVED_ALLOWED = {}
 
 # Strapping GPIOs are permitted only for their existing PCB functions.
 # Verify reset-time electrical levels on the physical board.

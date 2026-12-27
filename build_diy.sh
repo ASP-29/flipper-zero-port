@@ -73,7 +73,8 @@ echo "Build dir: ${BUILD_DIR}"
 
 # The DIY board keeps its own sdkconfig in its build dir (single-core), so a
 # dual-core T-Embed / paradoxt build can never leak into it.
-SDK_OPTS=("-DSDKCONFIG=${BUILD_DIR}/sdkconfig")
+SDK_OPTS=("-DSDKCONFIG=${BUILD_DIR}/sdkconfig"
+          "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.DIY")
 
 if [[ ! -f "${BUILD_DIR}/build.ninja" ]]; then
     idf.py -B "${BUILD_DIR}" "${SDK_OPTS[@]}" set-target "${IDF_TARGET}"

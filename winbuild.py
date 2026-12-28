@@ -73,13 +73,28 @@ def _board_cmake_args(flipper_board: str, build_dir: str, defaults_file=None) ->
     return args
 
 
+
 def get_esp_idf_dir() -> Path:
-    p = Path(os.environ.get("ESP_IDF_DIR", DEFAULT_ESP_IDF_DIR))
-    if not p.exists():
+    # Prefer ESP_IDF_DIR, then IDF_PATH from export.bat.
+    configured_path = (
+        os.environ.get("ESP_IDF_DIR")
+        or os.environ.get("IDF_PATH")
+        or DEFAULT_ESP_IDF_DIR
+    )
+
+    p = Path(configured_path).expanduser()
+
+    if not p.is_dir():
         sys.exit(
-            f"ESP_IDF_DIR '{p}' does not exist. "
-            "Set ESP_IDF_DIR or install ESP-IDF v5.4.x there.")
+            f"ESP-IDF directory '{p}' does not exist.\n"
+            "Set ESP_IDF_DIR or IDF_PATH to your ESP-IDF installation."
+        )
+
+    if not (p / "export.bat").exists() and sys.platform == "win32":
+        sys.exit(f"ESP-IDF export.bat not found in '{p}'.")
+
     return p
+
 
 
 def get_port(arg_port):
